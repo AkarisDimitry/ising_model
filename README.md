@@ -1,50 +1,101 @@
-# 2D Ising Model Simulation with Metropolis Algorithm
+# Ising Model: 2D and 3D Spin Dynamics
 
-![image](https://github.com/AkarisDimitry/ising_model/assets/34775621/21308bbf-2e7b-4c96-97fa-45b66e2d7a26)
+[![Tests](https://github.com/AkarisDimitry/ising_model/actions/workflows/tests.yml/badge.svg)](https://github.com/AkarisDimitry/ising_model/actions/workflows/tests.yml)
+[![Documentation](https://github.com/AkarisDimitry/ising_model/actions/workflows/pages.yml/badge.svg)](https://akarisdimitry.github.io/ising_model/)
 
-This repository contains a PyTorch-based simulation of the 2D Ising model using the Metropolis algorithm. The code provides insights into how the average spin and energy of the system change over time and temperature.
+A vectorized implementation of the classical Ising model for studying magnetic
+ordering and phase transitions. Run on NumPy, or select the optional PyTorch
+backend for CPU, CUDA and Apple Metal (MPS) devices.
 
-## Table of Contents
-1. [Background](#background)
-2. [Physics Behind](#physics-behind)
-3. [Usage](#usage)
-4. [Visualization](#visualization)
-5. [Dependencies](#dependencies)
+![Animated Ising phase transition dashboard](examples/results/ising_phase_transition.gif)
 
-## Background
+Explore three 96 × 96 spin lattices at different temperatures and a slice of a
+24³ lattice. The dashboard also tracks magnetization, energy, and the finite-size
+heat-capacity peak.
 
-The Ising model is a mathematical model in statistical mechanics. It describes a system of spins that can be in one of two states (+1 or -1). The model can be used to explain ferromagnetism, where atomic spins align such that the material exhibits a net magnetic moment.
-
-## Physics Behind
-
-- **Ising Model**: A lattice (or grid) is populated by spins that can either be up (+1) or down (-1). The energy of the system is determined by the interactions between these neighboring spins. Like spins decrease the system's energy, while opposite spins increase it.
-  
-- **Metropolis Algorithm**: It's a Monte Carlo method used to simulate the evolution of the Ising model system over time. The algorithm decides whether to flip a spin or not based on certain criteria that depend on the change in energy due to the flip and the temperature of the system.
-
-- **Phase Transitions**: As temperature varies, the system can undergo phase transitions, e.g., from a ferromagnetic phase where spins are aligned to a phase where they are random.
-
-## Usage
-
-1. Ensure you have the necessary dependencies installed (listed below).
-2. Clone the repository.
-3. Run the main script to see the visualization of the lattice and plots of average spin and energy vs. temperature.
+## Install
 
 ```bash
-python ising_model_CPU.py
-python ising_model_3D_GPU.py
-python ising_model_GPU.py
+git clone https://github.com/AkarisDimitry/ising_model.git
+cd ising_model
+pip install .
+pip install ".[torch,visualization]"  # optional device backend and plots
 ```
 
-## Visualization
-The code provides two main visualizations:
+## 30-second example
 
-1. **Initial Lattice Configuration**: This shows the initial configuration of spins on the lattice. The code initializes two lattices: one with 75% negative spins and another with 75% positive spins.
+```python
+from ising_model import IsingModel, temperature_scan
 
-2. **Average Spin & Energy Plots**: After running the Metropolis algorithm over a range of temperatures, the code plots how the average spin and energy change. This gives insights into the behavior of the system, including phase transitions.
+model = IsingModel((96, 96), temperature=2.27, seed=42)
+result = model.run(240, sample_every=4, store_configurations=True)
+print(result.magnetization[-1], result.energy[-1])
 
-## Dependencies
-- Python (>=3.6)
-- PyTorch
-- NumPy
-- Matplotlib
-- SciPy
+scan = temperature_scan(
+    (40, 40), [1.5, 2.0, 2.27, 2.5, 3.0],
+    burn_in=200, sweeps=200, initial="up", seed=42,
+)
+print(scan.heat_capacity)
+```
+
+Set a three-dimensional shape for a cubic lattice, or use
+`backend="torch", device="cuda"` for a supported NVIDIA GPU. The default
+PyTorch device is CUDA, MPS or CPU, depending on availability.
+
+## Physics and API
+
+The model uses nearest-neighbor interactions with an external magnetic field.
+The Hamiltonian counts each bond once. A Metropolis sweep attempts every spin
+once, updating independent graph-color groups together.
+
+| Object | Purpose |
+| --- | --- |
+| `IsingModel` | 2D/3D state with configurable temperature, coupling, field and boundary |
+| `IsingModel.run` | Observable history and optional lattice snapshots |
+| `IsingResult` | Energy and magnetization per spin, acceptance and configurations |
+| `temperature_scan` | Independent temperature chains and fluctuation observables |
+| `TemperatureScan` | Energy, absolute magnetization, heat capacity and susceptibility |
+
+Open and periodic boundaries are supported, including odd lattice lengths.
+Temperature is expressed with (k_B=1). Specific heat is computed from the
+energy variance, and susceptibility from the signed magnetization variance.
+Finite-size, finite-sampling estimates depend on equilibration and autocorrelation.
+
+## Command line and notebook
+
+```bash
+ising-model --size 96 --temperature 2.27 --sweeps 240
+ising-model --dimensions 3 --size 24 --backend torch --plot
+```
+
+The original script entry points are retained. Explore the
+[interactive notebook](examples/ising_quickstart.ipynb) or regenerate the gallery.
+
+![Ising observables and final spin configurations](examples/results/phase_dashboard.png)
+
+```bash
+pip install ".[visualization]"
+python examples/phase_gallery.py
+```
+
+## Development
+
+```text
+src/ising_model/     Spin state, updates, thermodynamics and CLI
+examples/            Notebook, gallery and reproducible outputs
+tests/               Exact-energy, sampling and backend tests
+docs/source/          Sphinx documentation
+.github/workflows/   Continuous integration and Pages
+```
+
+The vectorized site-color algorithm removes the original per-attempt full-lattice
+magnetization reductions and hard-coded lattice sizes. Physical accelerator
+performance depends on hardware.
+
+[Documentation website](https://akarisdimitry.github.io/ising_model/)
+
+```bash
+pip install ".[docs,visualization]"
+python -m unittest discover -s tests -v
+sphinx-build -W -b html docs/source docs/_build/html
+```
